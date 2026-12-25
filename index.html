@@ -40,11 +40,32 @@ h2{font-size:17px;margin:22px 0 2px;display:flex;justify-content:space-between;g
 .arret::before{content:"";width:12px;height:12px;border-radius:50%;border:3px solid var(--bleu);background:#fff;margin-top:5px}
 .passe{opacity:.62}.passe::before{background:var(--bleu)}.ici{font-weight:700}.ici::before{border-color:#ffb700;background:#ffb700}
 .vehicule{width:26px;height:26px;border-radius:50%;background:#e4003a;border:4px solid #141a33;box-shadow:0 0 0 3px #fff}
+.onglets{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;margin-bottom:12px}
+.onglets button{background:none;color:#fff}.onglets button[aria-pressed=true]{background:#fff;color:var(--bleu);font-weight:650}
+#itineraire{display:block}#itineraire label{display:grid;grid-template-columns:2.6em 1fr;align-items:center;margin-bottom:8px}#itineraire input,#itineraire select{width:100%;font:inherit;min-height:46px;border:0;border-radius:12px;padding:0 14px;background:#fff;color:#141a33}
+#itineraire .choix{display:grid;gap:6px;margin:0 0 8px}#itineraire .choix button{background:#fff;color:#141a33;font-weight:400;text-align:left;padding:8px 14px}.choix small{display:block;color:#555d7a}
+.quand{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px}#itineraire .go{width:100%}
+#recents{display:flex;gap:8px;overflow-x:auto;padding:3px}#itineraire #recents button{flex:none;background:rgba(255,255,255,.16);color:#fff;font-weight:400}
+.trajet{border-top:1px solid var(--trait)}.trajet summary{list-style:none;cursor:pointer;padding:14px 0}.trajet summary::-webkit-details-marker{display:none}
+.entete{display:flex;justify-content:space-between;gap:10px;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}.trajet small{display:block;color:var(--doux);font-size:14px}
+.suite{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}.suite .badge{min-width:34px}
+.etape{display:grid;grid-template-columns:3.4em 1fr;gap:10px;padding:10px 0;border-top:1px dashed var(--trait)}.etape>b{font-variant-numeric:tabular-nums}.etape p{margin:0 0 4px}.etape button,.etape a.b{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:0 14px;border-radius:12px;background:var(--trait);color:var(--encre);text-decoration:none}
+#plustard{background:var(--bleu);color:#fff;width:100%;margin-top:14px}
 footer{padding:10px 16px calc(env(safe-area-inset-bottom) + 24px);color:var(--doux);font-size:14px}footer a{color:inherit}
 </style>
 </head>
 <body>
 <header>
+  <div class="onglets" role="group" aria-label="Vue"><button id="voirPassages" aria-pressed="true">Passages</button><button id="voirTrajet" aria-pressed="false">Itinéraire</button></div>
+  <form id="itineraire" hidden>
+    <label>De <input id="de" type="search" placeholder="Ma position" autocomplete="off" enterkeyhint="search"></label>
+    <div id="deChoix" class="choix"></div>
+    <label>À <input id="vers" type="search" placeholder="Adresse, lieu ou gare" autocomplete="off" enterkeyhint="search"></label>
+    <div id="versChoix" class="choix"></div>
+    <div class="quand"><select id="quand" aria-label="Quand"><option value="">Partir maintenant</option><option value="depart">Partir à</option><option value="arrivee">Arriver avant</option></select><input id="date" type="datetime-local" aria-label="Date et heure" hidden></div>
+    <button class="go">Trouver un itinéraire</button>
+    <div id="recents"></div>
+  </form>
   <form id="recherche">
     <input id="texte" type="search" placeholder="Gare ou arrêt" aria-label="Chercher une gare ou un arrêt" autocomplete="off" enterkeyhint="search">
     <button type="button" id="position">Ma position</button>
@@ -58,15 +79,21 @@ footer{padding:10px 16px calc(env(safe-area-inset-bottom) + 24px);color:var(--do
   <button id="plusloin" hidden></button>
   <div id="liste"></div>
 </main>
+<main id="trajets" hidden>
+  <h1 id="tou">Itinéraire</h1>
+  <p id="tetat" role="status" style="margin:4px 0 12px;color:var(--doux);font-size:15px">Indiquez votre destination. Laissez « De » vide pour partir de votre position.</p>
+  <div id="tliste"></div>
+  <button id="plustard" hidden>Voir des départs plus tard</button>
+</main>
 <main id="suivi" hidden>
-  <button id="retour">Retour aux passages</button>
+  <button id="retour">Retour</button>
   <div class="titre"><span id="sbadge" class="badge"></span><h1 id="sdest"></h1></div>
   <p id="resume" role="status"></p>
   <div id="carte"></div>
   <p id="snote" style="margin:0;color:var(--doux);font-size:14px"></p>
   <ol id="arrets"></ol>
 </main>
-<footer>Horaires et temps réel : <a href="https://transitous.org/sources/">Transitous et ses sources</a>. Carte : <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>. <a id="contact" hidden>Code et contact</a></footer>
+<footer>Horaires et temps réel : <a href="https://transitous.org/sources/">Transitous et ses sources</a>. Adresses : <a href="https://geoservices.ign.fr/">Géoplateforme IGN</a>. Carte : <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>. <a id="contact" hidden>Code et contact</a></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -222,7 +249,7 @@ function ouEstIl({ arrets, trace, cumul }) {
 }
 async function suivre(s) {
   suivi = { s, pret: false }; recentrer = true;
-  $('tableau').hidden = document.querySelector('header').hidden = true; $('suivi').hidden = false; scrollTo(0, 0);
+  $('tableau').hidden = $('trajets').hidden = document.querySelector('header').hidden = true; $('suivi').hidden = false; defile = scrollY; scrollTo(0, 0);
   badge($('sbadge'), s); $('sdest').textContent = direction(s);
   $('resume').textContent = 'Recherche du véhicule…'; $('snote').textContent = ''; $('arrets').replaceChildren();
   if (window.L) {
@@ -279,7 +306,131 @@ function bouger() {
     li.append(g, d); return li;
   }));
 }
-$('retour').onclick = () => { suivi = null; $('suivi').hidden = true; $('tableau').hidden = document.querySelector('header').hidden = false; charger(true); };
+$('retour').onclick = () => { suivi = null; $('suivi').hidden = true; document.querySelector('header').hidden = false; montrerVue(); scrollTo(0, defile); if (vue === 'passages') charger(true); };
+
+/* ---------- Deux vues : passages autour de moi, ou itinéraire ---------- */
+let vue = 'passages', defile = 0;
+function montrerVue() {
+  const p = vue === 'passages';
+  $('tableau').hidden = $('recherche').hidden = $('lieux').hidden = $('filtres').hidden = !p;
+  $('trajets').hidden = $('itineraire').hidden = p;
+  $('voirPassages').setAttribute('aria-pressed', p); $('voirTrajet').setAttribute('aria-pressed', !p);
+}
+$('voirPassages').onclick = () => { vue = 'passages'; montrerVue(); if (lieu) charger(true); };
+$('voirTrajet').onclick = () => { vue = 'trajet'; montrerVue(); };
+
+/* ---------- Itinéraire ---------- */
+const bouts = { de: null, vers: null }, numBout = { de: 0, vers: 0 };
+let recents = lire('passages.recents', []), numTrajet = 0, requete = null;
+/* Adresses : service officiel français. Gares et lieux : Transitous. */
+async function chercherLieux(q) {
+  const pres = lieu ? { lat: lieu.lat, lon: lieu.lon } : null;
+  const adresses = async () => {
+    const stop = new AbortController(), delai = setTimeout(() => stop.abort(), 8000);
+    try {
+      const r = await fetch('https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, limit: 4, index: 'address', ...pres }), { signal: stop.signal });
+      if (!r.ok) throw Error(r.status);
+      return (await r.json()).features.filter(f => f.properties.score > .5).map(f => ({ nom: f.properties.name, detail: [f.properties.postcode, f.properties.city].join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }));
+    } finally { clearTimeout(delai); }
+  };
+  const lieux = async () => (await api('v1/geocode', { text: q, language: 'fr', ...(pres && { place: pres.lat + ',' + pres.lon, placeBias: 1 }) }))
+    .filter(x => x.type !== 'ADDRESS' || x.country !== 'FR').slice(0, 5)
+    .map(x => ({ nom: x.name, detail: [x.type === 'STOP' ? 'Gare ou arrêt' : '', x.areas?.find(a => a.default)?.name, x.country !== 'FR' && x.country].filter(Boolean).join(', '), lat: x.lat, lon: x.lon }));
+  const [a, l] = await Promise.allSettled([adresses(), lieux()]);
+  if (a.status === 'rejected' && l.status === 'rejected') throw Error('réseau');
+  const A = a.value || [], L = l.value || [];
+  return /\d/.test(q) ? [...A, ...L].slice(0, 7) : [...L, ...A].slice(0, 7);
+}
+async function proposer(k) {
+  const zone = $(k + 'Choix'), q = $(k).value.trim(), moi = ++numBout[k];
+  zone.textContent = 'Recherche…';
+  try {
+    const r = await chercherLieux(q); if (moi !== numBout[k]) return;
+    if (!r.length) { zone.textContent = 'Aucun lieu trouvé. Ajoutez la ville.'; return; }
+    zone.replaceChildren(...r.map(x => {
+      const b = el('button', x.nom); b.type = 'button'; b.append(el('small', x.detail));
+      b.onclick = () => { bouts[k] = x; $(k).value = x.nom + (x.detail && !x.detail.startsWith('Gare') ? ', ' + x.detail : ''); zone.replaceChildren(); lancer(); };
+      return b;
+    }));
+  } catch { if (moi === numBout[k]) zone.textContent = 'Recherche impossible. Vérifiez la connexion.'; }
+}
+for (const k of ['de', 'vers']) $(k).oninput = () => { bouts[k] = null; numBout[k]++; $(k + 'Choix').replaceChildren(); };
+const maPosition = () => new Promise((ok, non) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok({ nom: 'Ma position', lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }), non, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }) : non());
+function lancer() { /* tant qu'un lieu n'est pas choisi dans la liste, on propose des choix */
+  if (!$('vers').value.trim()) { $('tetat').textContent = 'Indiquez votre destination.'; $('vers').focus(); return; }
+  let pret = true;
+  for (const k of ['de', 'vers']) if ($(k).value.trim() && !bouts[k]) { pret = false; if (!$(k + 'Choix').children.length) proposer(k); }
+  if (pret) calculer();
+}
+async function calculer() {
+  const moi = ++numTrajet, but = bouts.vers; let depart = bouts.de;
+  $('tliste').replaceChildren(); $('plustard').hidden = true; $('tou').textContent = 'Vers ' + but.nom;
+  if (!depart) {
+    $('tetat').textContent = 'Recherche de votre position…';
+    try { depart = await maPosition(); } catch { if (moi === numTrajet) $('tetat').textContent = 'Position introuvable. Indiquez une adresse de départ dans « De ».'; return; }
+    if (moi !== numTrajet) return;
+  }
+  const o = { fromPlace: depart.lat + ',' + depart.lon, toPlace: but.lat + ',' + but.lon, numItineraries: 5, language: 'fr' };
+  if ($('quand').value && $('date').value) { o.time = new Date($('date').value).toISOString(); o.arriveBy = $('quand').value === 'arrivee'; }
+  recents = [but, ...recents.filter(x => metres(x, but) > 30)].slice(0, 5); ecrire('passages.recents', recents); dessinerRecents();
+  requete = { o, depart, but, liste: [], direct: [], suite: null };
+  await demander(moi);
+}
+async function demander(moi) {
+  const q = requete; $('tetat').textContent = 'Calcul de l’itinéraire…'; $('plustard').disabled = true;
+  try {
+    const d = await api('v5/plan', q.suite ? { ...q.o, pageCursor: q.suite } : q.o);
+    if (moi !== numTrajet) return;
+    if (!q.suite) q.direct = (d.direct || []).filter(x => x.legs.every(l => l.mode === 'WALK'));
+    const cle = x => x.startTime + x.endTime + x.legs.map(l => l.tripId || '').join(), vus = new Set(q.liste.map(cle));
+    q.liste.push(...d.itineraries.filter(x => !vus.has(cle(x)))); q.suite = d.nextPageCursor; q.vus = q.vus ? q.vus + 5 : q.liste.length;
+    dessinerTrajets();
+  } catch { if (moi === numTrajet) $('tetat').textContent = 'Itinéraire indisponible. Vérifiez la connexion, puis réessayez.'; }
+  finally { if (moi === numTrajet) $('plustard').disabled = false; }
+}
+const duree = s => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const jour = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ';
+function dessinerTrajets() {
+  const { direct, but, depart, suite } = requete, liste = requete.liste.slice(0, requete.vus), tous = [...direct, ...liste], court = Math.min(...liste.map(x => x.duration));
+  $('tetat').textContent = tous.length ? 'Départ : ' + depart.nom + '. Touchez un trajet pour voir les étapes.' : 'Aucun itinéraire trouvé à cette heure.';
+  $('plustard').hidden = requete.o.arriveBy || !liste.length || (!suite && requete.liste.length <= requete.vus);
+  const ouverts = new Set([...$('tliste').querySelectorAll('details[open]')].map(x => x.dataset.i));
+  $('tliste').replaceChildren(...tous.map((x, i) => {
+    const D = el('details', '', 'trajet'), S = el('summary'), E = el('div', '', 'entete'), B = el('div', '', 'suite');
+    D.dataset.i = i; D.open = ouverts.has(String(i)) || (!ouverts.size && tous.length === 1);
+    E.append(el('span', jour(x.startTime) + heure(x.startTime) + ' – ' + heure(x.endTime)), el('span', duree(x.duration)));
+    const vehicules = x.legs.filter(l => l.tripId), marche = x.legs.filter(l => l.mode === 'WALK').reduce((a, l) => a + l.duration, 0);
+    vehicules.forEach(l => B.append(badge(el('span', '', 'badge'), l))); if (!vehicules.length) B.append('À pied');
+    const annule = vehicules.some(l => l.cancelled), n = Math.max(0, vehicules.length - 1);
+    const texte = [vehicules.length && (n ? n + (n > 1 ? ' correspondances' : ' correspondance') : 'Direct'), vehicules.length && marche && duree(marche) + ' à pied', liste.length > 1 && x.duration === court && 'le plus court'].filter(Boolean).join(', ');
+    S.append(E, B); if (texte) S.append(el('small', texte)); if (annule) S.append(el('small', 'Un des véhicules est supprimé', 'retard')); D.append(S);
+    x.legs.forEach((l, k) => {
+      const e = el('div', '', 'etape'), c = el('div'), nomDe = l.from.name === 'START' ? depart.nom : l.from.name, nomA = l.to.name === 'END' ? but.nom : l.to.name;
+      if (l.tripId) {
+        const t = el('p'); t.append(badge(el('span', '', 'badge'), l), ' vers ' + direction(l)); c.append(t);
+        c.append(el('p', 'Monter à ' + nomDe + (l.from.track ? ', voie ' + l.from.track : '')), el('p', 'Descendre à ' + nomA + ' à ' + heure(l.endTime, l.to.tz)));
+        const r = Math.round((ms(l.startTime) - ms(l.scheduledStartTime)) / 60000), a = (l.intermediateStops?.length || 0) + 1;
+        c.append(el('small', a + (a > 1 ? ' arrêts, ' : ' arrêt, ') + duree(l.duration) + '. ' + (l.cancelled ? 'Supprimé' : l.realTime ? (r >= 2 ? 'Retard ' + r + ' min' : 'Temps réel') : 'Horaire prévu'), l.cancelled || (l.realTime && r >= 2) ? 'retard' : ''));
+        const info = (l.alerts || []).find(z => z.headerText && (z.impactPeriod || []).some(p => (!p.start || ms(p.start) <= ms(l.endTime)) && (!p.end || ms(p.end) >= ms(l.startTime))));
+        if (info) c.append(el('small', 'Info trafic : ' + info.headerText));
+        const b = el('button', 'Suivre ce véhicule'); b.onclick = () => suivre({ ...l, place: l.from, tripCancelled: l.cancelled }); c.append(b);
+      } else {
+        const meme = nomDe === nomA;
+        c.append(el('p', meme ? 'Correspondance à ' + nomA : 'Marcher jusqu’à ' + nomA), el('small', duree(l.duration) + (l.distance ? ', ' + distance(l.distance) : '')));
+        if (!meme && l.duration > 120) { const p = el('a', 'Guidage à pied', 'b'); p.target = '_blank'; p.rel = 'noopener'; p.href = 'https://maps.apple.com/?' + new URLSearchParams({ saddr: l.from.lat + ',' + l.from.lon, daddr: l.to.lat + ',' + l.to.lon, dirflg: 'w' }); c.append(p); }
+      }
+      e.append(el('b', heure(l.startTime, l.from.tz)), c); D.append(e);
+    });
+    return D;
+  }));
+}
+function dessinerRecents() {
+  $('recents').replaceChildren(...recents.map(x => { const b = el('button', x.nom); b.type = 'button'; b.onclick = () => { bouts.vers = x; numBout.vers++; $('vers').value = x.nom; $('versChoix').replaceChildren(); lancer(); }; return b; }));
+}
+$('itineraire').onsubmit = e => { e.preventDefault(); document.activeElement?.blur(); lancer(); };
+$('plustard').onclick = () => { if (requete.liste.length > requete.vus) { requete.vus += 5; dessinerTrajets(); } else demander(numTrajet); };
+$('quand').onchange = () => { const v = $('quand').value; $('date').hidden = !v; if (v && !$('date').value) { const d = new Date(Date.now() + 36e5); $('date').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); } };
+dessinerRecents();
 
 /* ---------- Boutons ---------- */
 function filtres() {
@@ -322,7 +473,7 @@ let tic = 0;
 setInterval(() => {
   if (document.hidden) return; tic++;
   if (suivi) { bouger(); if (Date.now() - dernier > 20000) { dernier = Date.now(); actualiser(); } }
-  else if (lieu) { if (Date.now() - dernier > 30000) { dernier = Date.now(); charger(true); } else if (tic % 10 === 0 && passages.length) dessiner(); }
+  else if (lieu && vue === 'passages') { if (Date.now() - dernier > 30000) { dernier = Date.now(); charger(true); } else if (tic % 10 === 0 && passages.length) dessiner(); }
 }, 1000);
 filtres();
 if (lieu && !lieu.gps) charger(); else { if (lieu) charger(); $('position').click(); }
