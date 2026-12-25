@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<!-- Prochain passage : application personnelle, non commerciale. Code libre, licence MIT. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Passages">
+<meta name="theme-color" content="#1d2f8f">
+<title>Prochain passage</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#fff,#10131f);--encre:light-dark(#141a33,#eef0fa);--doux:light-dark(#555d7a,#a9b0cc);--trait:light-dark(#dfe2ee,#2b3150);--bleu:#1d2f8f;--direct:light-dark(#08743f,#5fdc9c);--retard:light-dark(#b3380c,#ff9d73)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit;min-height:46px;border:0;border-radius:12px;padding:0 14px}
+button{cursor:pointer}:focus-visible{outline:3px solid #ffb700;outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--bleu);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 12px}
+header>*,main,footer{max-width:680px;margin-inline:auto}
+form{display:flex;gap:8px}form input{flex:1;background:#fff;color:#141a33}form button{background:#ffb700;color:#141a33;font-weight:600}
+#lieux{display:grid;gap:6px;margin-top:8px}#lieux button{background:#fff;color:#141a33;text-align:left;padding:8px 14px}#lieux small{display:block;color:#555d7a}
+#filtres{display:flex;gap:8px;overflow-x:auto;padding:12px 3px 3px;max-width:680px}
+#filtres button{flex:none;min-height:44px;background:rgba(255,255,255,.16);color:#fff}#filtres button[aria-pressed=true]{background:#fff;color:var(--bleu);font-weight:650}
+main{padding:14px 16px}h1{font-size:23px;line-height:1.2;margin:0}#etat{margin:4px 0 0;color:var(--doux);font-size:15px}
+#plusloin{background:var(--bleu);color:#fff;width:100%;margin-top:14px}
+h2{font-size:17px;margin:22px 0 2px;display:flex;justify-content:space-between;gap:10px}h2 span{font-weight:400;font-size:15px;color:var(--doux);white-space:nowrap}
+.ligne{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;min-height:62px;padding:9px 0;background:none;border-radius:0;border-top:1px solid var(--trait);text-align:left}
+.badge{min-width:44px;max-width:82px;padding:5px 7px;border-radius:8px;font-weight:700;font-size:15px;line-height:1.15;text-align:center}
+.ligne small,.arret small{display:block;color:var(--doux);font-size:14px}
+.temps{text-align:right;font-variant-numeric:tabular-nums}.temps b{font-size:20px;white-space:nowrap}.direct{color:var(--direct)}.retard{color:var(--retard)!important}.barre{text-decoration:line-through}
+#retour{background:var(--trait);margin-bottom:12px}
+.titre{display:flex;gap:12px;align-items:center}
+#carte{height:42vh;min-height:260px;border-radius:14px;margin:14px 0;background:var(--trait);z-index:0}
+#resume{font-size:19px;font-weight:600;margin:12px 0 0}
+#arrets{list-style:none;margin:10px 0 0;padding:0}
+.arret{display:grid;grid-template-columns:18px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--trait)}
+.arret::before{content:"";width:12px;height:12px;border-radius:50%;border:3px solid var(--bleu);background:#fff;margin-top:5px}
+.passe{opacity:.62}.passe::before{background:var(--bleu)}.ici{font-weight:700}.ici::before{border-color:#ffb700;background:#ffb700}
+.vehicule{width:26px;height:26px;border-radius:50%;background:#e4003a;border:4px solid #141a33;box-shadow:0 0 0 3px #fff}
+footer{padding:10px 16px calc(env(safe-area-inset-bottom) + 24px);color:var(--doux);font-size:14px}footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <form id="recherche">
+    <input id="texte" type="search" placeholder="Gare ou arrêt" aria-label="Chercher une gare ou un arrêt" autocomplete="off" enterkeyhint="search">
+    <button type="button" id="position">Ma position</button>
+  </form>
+  <div id="lieux"></div>
+  <div id="filtres" role="group" aria-label="Type de transport"></div>
+</header>
+<main id="tableau">
+  <h1 id="ou">Autour de moi</h1>
+  <p id="etat" role="status">Touchez « Ma position » ou cherchez une gare.</p>
+  <button id="plusloin" hidden></button>
+  <div id="liste"></div>
+</main>
+<main id="suivi" hidden>
+  <button id="retour">Retour aux passages</button>
+  <div class="titre"><span id="sbadge" class="badge"></span><h1 id="sdest"></h1></div>
+  <p id="resume" role="status"></p>
+  <div id="carte"></div>
+  <p id="snote" style="margin:0;color:var(--doux);font-size:14px"></p>
+  <ol id="arrets"></ol>
+</main>
+<footer>Horaires et temps réel : <a href="https://transitous.org/sources/">Transitous et ses sources</a>. Carte : <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>. <a id="contact" hidden>Code et contact</a></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i);
+const el = (t, x = '', c = '') => Object.assign(document.createElement(t), { textContent: x, className: c });
+
+/* ---------- Mémoire ---------- */
+const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+/* ---------- L'API : Transitous, sans clé ---------- */
+async function api(chemin, options) {
+  const stop = new AbortController(), delai = setTimeout(() => stop.abort(), 20000);
+  try {
+    const r = await fetch('https://api.transitous.org/api/' + chemin + '?' + new URLSearchParams(options), { signal: stop.signal });
+    if (!r.ok) throw Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(delai); }
+}
+
+/* ---------- Types de transport ---------- */
+const TYPES = {
+  tout:  { nom: 'Tout',             rayons: [500, 1500, 5000] },
+  metro: { nom: 'Métro',            rayons: [800, 2500],         modes: 'SUBWAY' },
+  rer:   { nom: 'RER et Transilien', rayons: [1500, 5000, 15000], modes: 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBURBAN' },
+  tram:  { nom: 'Tram',             rayons: [800, 2500, 8000],   modes: 'TRAM' },
+  bus:   { nom: 'Bus',              rayons: [500, 1500, 5000],   modes: 'BUS,COACH' },
+  ter:   { nom: 'TER',              rayons: [3000, 15000, 40000], modes: 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBURBAN' },
+  tgv:   { nom: 'TGV et Intercités', rayons: [5000, 20000, 60000], modes: 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL' }
+};
+function typeDe(s) {
+  if (s.mode === 'SUBWAY') return 'metro';
+  if (s.mode === 'TRAM') return 'tram';
+  if (s.mode === 'BUS' || s.mode === 'COACH') return 'bus';
+  if (/^(HIGHSPEED_RAIL|LONG_DISTANCE|NIGHT_RAIL)$/.test(s.mode)) return 'tgv';
+  if (/REGIONAL|SUBURBAN/.test(s.mode)) return /ile-de-france/.test(s.tripId) && !/^TER/.test(s.displayName) ? 'rer' : 'ter';
+  return 'autre';
+}
+const nomLigne = s => s.displayName || s.routeShortName || 'Ligne';
+/* Pour les trains, le terminus est plus clair que le code mission (« PIFE »…) */
+const direction = s => (['rer', 'ter', 'tgv'].includes(typeDe(s)) ? s.tripTo?.name : s.headsign) || s.tripTo?.name || s.headsign || '';
+function badge(e, s) {
+  e.textContent = nomLigne(s);
+  const f = /^[0-9a-f]{6}$/i.test(s.routeColor || '') ? s.routeColor : '1d2f8f';
+  const [r, v, b] = [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16));
+  e.style.background = '#' + f; e.style.color = r * .299 + v * .587 + b * .114 > 140 ? '#111' : '#fff';
+  return e;
+}
+
+/* ---------- Petits calculs ---------- */
+const ms = t => t ? Date.parse(t) : NaN;
+const heure = (t, tz) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: tz || undefined });
+const minutes = t => Math.floor((t - Date.now()) / 60000);
+const dans = (t, tz) => { const m = minutes(t); return m < 1 ? 'Imminent' : m < 60 ? m + ' min' : heure(t, tz); };
+function metres(a, b) {
+  const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r;
+  return Math.hypot(x, y) * 6371000;
+}
+const distance = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' km';
+
+/* ---------- Tableau des passages ---------- */
+let lieu = lire('passages.lieu', null), type = lire('passages.type', 'tout'), cran = 0, essai = 0, passages = [], maj = 0;
+if (!TYPES[type]) type = 'tout';
+
+async function charger(discret) {
+  if (!lieu) return;
+  const moi = ++essai, t = TYPES[type]; dernier = Date.now();
+  $('ou').textContent = lieu.nom;
+  if (!discret) { $('etat').textContent = 'Recherche des passages…'; $('liste').replaceChildren(); $('plusloin').hidden = true; }
+  try {
+    const o = { center: lieu.lat + ',' + lieu.lon, radius: t.rayons[cran], n: 120, withAlerts: false, language: 'fr' };
+    if (t.modes) o.mode = t.modes;
+    const d = await api('v5/stoptimes', o);
+    if (moi !== essai) return;
+    passages = d.stopTimes.filter(s => type === 'tout' || typeDe(s) === type);
+    maj = Date.now(); dessiner();
+  } catch {
+    if (moi !== essai) return;
+    $('etat').textContent = passages.length && discret ? 'Connexion perdue. Horaires de ' + heure(maj) + '.' : 'Horaires indisponibles. Vérifiez la connexion, puis réessayez.';
+  }
+}
+function dessiner() {
+  const t = TYPES[type], arrets = new Map();
+  for (const s of passages) {
+    const quand = ms(s.place.departure || s.place.arrival);
+    if (!(quand > Date.now() - 45000)) continue;
+    const nom = s.place.name, m = metres(lieu, s.place);
+    if (!arrets.has(nom)) arrets.set(nom, { nom, m, lignes: new Map() });
+    const a = arrets.get(nom); a.m = Math.min(a.m, m);
+    const cle = nomLigne(s) + '|' + direction(s);
+    if (!a.lignes.has(cle)) a.lignes.set(cle, []);
+    a.lignes.get(cle).push({ s, quand });
+  }
+  const tri = [...arrets.values()].sort((a, b) => a.m - b.m), reste = t.rayons[cran + 1];
+  $('etat').textContent = tri.length ? 'À moins de ' + distance(t.rayons[cran]) + '. Mis à jour à ' + heure(maj) + '.'
+    : 'Aucun passage à moins de ' + distance(t.rayons[cran]) + '.';
+  $('plusloin').hidden = !reste; $('plusloin').textContent = reste ? 'Chercher jusqu’à ' + distance(reste) : '';
+  $('liste').replaceChildren(...tri.flatMap(a => {
+    const h = el('h2', a.nom); h.append(el('span', distance(a.m)));
+    const lignes = [...a.lignes.values()].map(l => l.sort((x, y) => x.quand - y.quand)).sort((x, y) => x[0].quand - y[0].quand);
+    return [h, ...lignes.map(l => {
+      const { s, quand } = l[0], b = el('button', '', 'ligne'), c = el('span'), d = el('span', '', 'temps');
+      const annule = s.cancelled || s.tripCancelled, retard = Math.round((quand - ms(s.place.scheduledDeparture || s.place.scheduledArrival)) / 60000);
+      c.append(direction(s));
+      const info = [annule ? 'Supprimé' : s.realTime ? (retard >= 2 ? 'Retard ' + retard + ' min' : 'Temps réel') : 'Horaire prévu', s.place.track && 'voie ' + s.place.track].filter(Boolean).join(', ');
+      c.append(el('small', info, annule || (s.realTime && retard >= 2) ? 'retard' : s.realTime ? 'direct' : ''));
+      d.append(el('b', dans(quand, s.place.tz), annule ? 'barre' : s.realTime ? 'direct' : ''));
+      const suite = l.slice(1, 3).map(x => dans(x.quand, x.s.place.tz)).join(', ');
+      if (suite) d.append(el('small', 'puis ' + suite));
+      b.append(badge(el('span', '', 'badge'), s), c, d);
+      b.onclick = () => suivre(s);
+      return b;
+    })];
+  }));
+}
+
+/* ---------- Suivi d'un véhicule ---------- */
+let dernier = 0, suivi = null, carte, calque, point, recentrer = true, numSuivi = 0;
+function decoder(texte, precision) { /* tracé compressé de l'API -> liste de points */
+  const p = [], f = 10 ** precision; let i = 0, lat = 0, lon = 0;
+  const lireNombre = () => { let r = 0, d = 0, b; do { b = texte.charCodeAt(i++) - 63; r += (b & 31) * 2 ** d; d += 5; } while (b >= 32); return r % 2 ? -(r + 1) / 2 : r / 2; };
+  while (i < texte.length) { lat += lireNombre(); lon += lireNombre(); p.push({ lat: lat / f, lon: lon / f }); }
+  return p;
+}
+function preparer(jambe) {
+  const arrets = [jambe.from, ...(jambe.intermediateStops || []), jambe.to].filter(a => !a.cancelled || a === jambe.from || a === jambe.to);
+  let trace = decoder(jambe.legGeometry?.points || '', jambe.legGeometry?.precision ?? 6);
+  if (trace.length < 2) trace = arrets;
+  const cumul = [0]; for (let i = 1; i < trace.length; i++) cumul.push(cumul[i - 1] + metres(trace[i - 1], trace[i]));
+  let depuis = 0;
+  for (const a of arrets) { /* où se trouve chaque arrêt le long du tracé, dans l'ordre */
+    let mieux = depuis, min = Infinity;
+    for (let i = depuis; i < trace.length; i++) { const m = metres(a, trace[i]); if (m < min) { min = m; mieux = i; } else if (min < 60 && m > min + 150) break; }
+    a.km = cumul[mieux]; depuis = mieux;
+    a.arr = ms(a.arrival || a.departure); a.dep = ms(a.departure || a.arrival);
+  }
+  return { arrets, trace, cumul };
+}
+function ouEstIl({ arrets, trace, cumul }) {
+  const t = Date.now(), n = arrets.length;
+  let km, prochain;
+  if (t <= arrets[0].dep) { km = arrets[0].km; prochain = 0; }
+  else if (t >= arrets[n - 1].arr) { km = arrets[n - 1].km; prochain = n; }
+  else {
+    prochain = arrets.findIndex((a, i) => i > 0 && t < a.dep || i === n - 1);
+    const a = arrets[prochain - 1], b = arrets[prochain];
+    km = a.km + (b.km - a.km) * Math.min(1, Math.max(0, (t - a.dep) / Math.max(1000, b.arr - a.dep)));
+  }
+  let i = cumul.findIndex(c => c >= km); if (i < 1) i = 1;
+  const f = (km - cumul[i - 1]) / (cumul[i] - cumul[i - 1] || 1), p = trace[i - 1], q = trace[i];
+  return { prochain, lat: p.lat + (q.lat - p.lat) * f, lon: p.lon + (q.lon - p.lon) * f };
+}
+async function suivre(s) {
+  suivi = { s, pret: false }; recentrer = true;
+  $('tableau').hidden = document.querySelector('header').hidden = true; $('suivi').hidden = false; scrollTo(0, 0);
+  badge($('sbadge'), s); $('sdest').textContent = direction(s);
+  $('resume').textContent = 'Recherche du véhicule…'; $('snote').textContent = ''; $('arrets').replaceChildren();
+  if (window.L) {
+    if (!carte) {
+      carte = L.map('carte', { zoomControl: false }).setView([s.place.lat, s.place.lon], 14);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(carte);
+      carte.on('dragstart', () => recentrer = false); calque = L.layerGroup().addTo(carte);
+    }
+    calque.clearLayers(); point = null; carte.invalidateSize(); carte.setView([s.place.lat, s.place.lon], 14);
+  } else $('carte').hidden = true;
+  await actualiser();
+}
+async function actualiser() {
+  const v = suivi, moi = ++numSuivi; if (!v) return; dernier = Date.now();
+  try {
+    const d = await api('v5/trip', { tripId: v.s.tripId, language: 'fr' });
+    if (v !== suivi || moi !== numSuivi) return;
+    /* un train peut enchaîner deux trajets : on garde celui qui passe par notre arrêt */
+    const jambes = d.legs.filter(l => l.legGeometry), passe = l => [l.from, ...(l.intermediateStops || []), l.to].some(a => a.stopId === v.s.place.stopId);
+    v.jambe = jambes.find(passe) || jambes[0]; Object.assign(v, preparer(v.jambe)); v.maj = Date.now(); v.erreur = false;
+    v.mien = v.arrets.findIndex(a => a.stopId === v.s.place.stopId);
+    if (v.mien < 0) v.mien = v.arrets.findIndex(a => a.name === v.s.place.name);
+    if (window.L) {
+      calque.clearLayers(); point = null;
+      const c = /^[0-9a-f]{6}$/i.test(v.s.routeColor || '') ? '#' + v.s.routeColor : '#1d2f8f';
+      L.polyline(v.trace.map(p => [p.lat, p.lon]), { color: '#141a33', weight: 8 }).addTo(calque);
+      L.polyline(v.trace.map(p => [p.lat, p.lon]), { color: c, weight: 5 }).addTo(calque);
+      v.arrets.forEach((a, i) => L.circleMarker([a.lat, a.lon], { radius: i === v.mien ? 9 : 5, color: '#141a33', weight: 2, fillColor: i === v.mien ? '#ffb700' : '#fff', fillOpacity: 1 }).bindTooltip(el('span', a.name)).addTo(calque));
+    }
+    v.pret = true; bouger(true);
+  } catch { if (v === suivi) { v.erreur = true; if (!v.pret) $('resume').textContent = 'Suivi indisponible pour ce passage. Réessai dans 20 secondes.'; else bouger(); } }
+}
+function bouger() {
+  const v = suivi; if (!v?.pret) return;
+  const p = ouEstIl(v), n = v.arrets.length, mien = v.arrets[v.mien], annule = v.jambe.cancelled || v.s.tripCancelled;
+  if (window.L) {
+    if (!point) point = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="vehicule"></div>', iconSize: [26, 26] }), zIndexOffset: 1000, alt: 'Véhicule' }).addTo(calque);
+    else point.setLatLng([p.lat, p.lon]);
+    if (recentrer) {
+      if (!v.cadre) { v.cadre = true; mien && v.mien >= p.prochain ? carte.fitBounds([[p.lat, p.lon], [mien.lat, mien.lon]], { padding: [50, 50], maxZoom: 15, animate: false }) : carte.setView([p.lat, p.lon], 14, { animate: false }); }
+      else if (!carte.getBounds().pad(-.1).contains([p.lat, p.lon])) carte.panTo([p.lat, p.lon]);
+    }
+  }
+  const attente = mien ? mien.dep : NaN;
+  $('resume').textContent = annule ? 'Ce passage est supprimé.' : p.prochain >= n ? 'Terminus atteint.'
+    : mien && v.mien >= p.prochain && attente > Date.now() - 30000 ? (minutes(attente) < 1 ? 'Imminent à ' + mien.name + '.' : 'À ' + mien.name + ' dans ' + (minutes(attente) < 60 ? minutes(attente) + ' min' : 'plus d’une heure, à ' + heure(attente, mien.tz)) + (v.mien - p.prochain > 0 ? ' (' + (v.mien - p.prochain) + (v.mien - p.prochain > 1 ? ' arrêts' : ' arrêt') + ' avant)' : '') + '.')
+    : 'Prochain arrêt : ' + v.arrets[p.prochain].name + '.';
+  $('snote').textContent = (v.jambe.realTime ? 'Position estimée avec les horaires temps réel.' : 'Pas de temps réel pour ce passage : position estimée avec l’horaire prévu.') + ' ' + (v.erreur ? 'Connexion perdue, données de ' : 'Mis à jour à ') + heure(v.maj) + '.';
+  const etat = p.prochain + '/' + v.maj; if (v.etat === etat) return; v.etat = etat;
+  $('arrets').replaceChildren(...v.arrets.map((a, i) => {
+    const li = el('li', '', 'arret' + (i < p.prochain ? ' passe' : '') + (i === v.mien ? ' ici' : '')), t = i === n - 1 ? a.arr : a.dep;
+    const g = el('span', a.name), d = el('span', heure(t, a.tz), 'temps'), r = Math.round((t - ms(i === n - 1 ? a.scheduledArrival : a.scheduledDeparture || a.scheduledArrival)) / 60000);
+    if (i === p.prochain) g.append(el('small', i ? 'Prochain arrêt' : 'Départ')); if (r >= 2) d.append(el('small', '+' + r + ' min', 'retard'));
+    li.append(g, d); return li;
+  }));
+}
+$('retour').onclick = () => { suivi = null; $('suivi').hidden = true; $('tableau').hidden = document.querySelector('header').hidden = false; charger(true); };
+
+/* ---------- Boutons ---------- */
+function filtres() {
+  $('filtres').replaceChildren(...Object.entries(TYPES).map(([k, t]) => {
+    const b = el('button', t.nom); b.type = 'button'; b.setAttribute('aria-pressed', k === type);
+    b.onclick = () => { type = k; cran = 0; passages = []; ecrire('passages.type', k); for (const x of $('filtres').children) x.setAttribute('aria-pressed', x === b); charger(); };
+    return b;
+  }));
+}
+const choisir = l => { lieu = l; cran = 0; passages = []; ecrire('passages.lieu', l); $('lieux').replaceChildren(); $('texte').value = ''; charger(); };
+$('plusloin').onclick = () => { cran++; charger(); };
+let demande = 0;
+$('position').onclick = () => {
+  const moi = ++demande;
+  if (!navigator.geolocation) { $('etat').textContent = 'Localisation non disponible. Cherchez une gare par son nom.'; return; }
+  $('etat').textContent = 'Recherche de votre position…';
+  navigator.geolocation.getCurrentPosition(p => { if (moi === demande) choisir({ nom: 'Autour de moi', gps: true, lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4) }); },
+    () => { if (moi === demande) $('etat').textContent = 'Position refusée ou introuvable. Cherchez une gare par son nom.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+};
+let numRecherche = 0;
+$('recherche').onsubmit = async e => {
+  e.preventDefault(); const q = $('texte').value.trim(), moi = ++numRecherche; if (q.length < 2) return;
+  $('lieux').textContent = 'Recherche…';
+  try {
+    const o = { text: q, type: 'STOP', language: 'fr' }; if (lieu) { o.place = lieu.lat + ',' + lieu.lon; o.placeBias = 1; }
+    const r = (await api('v1/geocode', o)).slice(0, 6); if (moi !== numRecherche) return;
+    if (!r.length) { $('lieux').textContent = 'Aucun arrêt trouvé.'; return; }
+    $('lieux').replaceChildren(...r.map(x => {
+      const b = el('button', x.name); b.type = 'button'; b.append(el('small', [x.areas?.find(a => a.default)?.name, x.country !== 'FR' && x.country].filter(Boolean).join(', ')));
+      b.onclick = () => { demande++; choisir({ nom: x.name, lat: x.lat, lon: x.lon }); }; return b;
+    }));
+  } catch { if (moi === numRecherche) $('lieux').textContent = 'Recherche impossible. Vérifiez la connexion.'; }
+};
+/* Lien de contact automatique vers le dépôt GitHub */
+const h = location.hostname.match(/^(.+)\.github\.io$/);
+if (h) { $('contact').href = 'https://github.com/' + h[1] + '/' + (location.pathname.split('/')[1] || ''); $('contact').hidden = false; }
+
+/* ---------- Horloge : l'écran bouge chaque seconde, l'API est rappelée toutes les 20 à 30 s ---------- */
+let tic = 0;
+setInterval(() => {
+  if (document.hidden) return; tic++;
+  if (suivi) { bouger(); if (Date.now() - dernier > 20000) { dernier = Date.now(); actualiser(); } }
+  else if (lieu) { if (Date.now() - dernier > 30000) { dernier = Date.now(); charger(true); } else if (tic % 10 === 0 && passages.length) dessiner(); }
+}, 1000);
+filtres();
+if (lieu && !lieu.gps) charger(); else { if (lieu) charger(); $('position').click(); }
+}
+</script>
+</body>
+</html>
